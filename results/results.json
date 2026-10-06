@@ -1,0 +1,338 @@
+{
+  "scratch": {
+    "image_size": 32,
+    "epochs": 10,
+    "lr": 0.001,
+    "trainable_params": 11227458,
+    "total_params": 11227458,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 0.47946767896413806,
+        "test_acc": 88.25
+      },
+      {
+        "epoch": 2,
+        "loss": 0.3314643644168973,
+        "test_acc": 91.25
+      },
+      {
+        "epoch": 3,
+        "loss": 0.2508611734211445,
+        "test_acc": 89.0
+      },
+      {
+        "epoch": 4,
+        "loss": 0.21869441679678858,
+        "test_acc": 92.25
+      },
+      {
+        "epoch": 5,
+        "loss": 0.18628408391959966,
+        "test_acc": 93.75
+      },
+      {
+        "epoch": 6,
+        "loss": 0.18841795464977623,
+        "test_acc": 95.5
+      },
+      {
+        "epoch": 7,
+        "loss": 0.15395268723368644,
+        "test_acc": 96.0
+      },
+      {
+        "epoch": 8,
+        "loss": 0.12436085225082934,
+        "test_acc": 92.5
+      },
+      {
+        "epoch": 9,
+        "loss": 0.12165288355201483,
+        "test_acc": 94.5
+      },
+      {
+        "epoch": 10,
+        "loss": 0.10856440427713096,
+        "test_acc": 96.75
+      }
+    ],
+    "final_test_acc": 96.75,
+    "confusion": [
+      [
+        187,
+        8
+      ],
+      [
+        5,
+        200
+      ]
+    ],
+    "classes": [
+      "Negative",
+      "Positive"
+    ],
+    "train_images": 1600,
+    "test_images": 400,
+    "seconds": 43.4,
+    "device": "cuda"
+  },
+  "resnet18_transfer": {
+    "image_size": 224,
+    "epochs": 3,
+    "lr": 0.001,
+    "trainable_params": 1026,
+    "total_params": 11177538,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 0.35351242288947105,
+        "test_acc": 96.75
+      },
+      {
+        "epoch": 2,
+        "loss": 0.18087697733193636,
+        "test_acc": 98.25
+      },
+      {
+        "epoch": 3,
+        "loss": 0.15138569962233306,
+        "test_acc": 98.5
+      }
+    ],
+    "final_test_acc": 98.5,
+    "confusion": [
+      [
+        193,
+        2
+      ],
+      [
+        4,
+        201
+      ]
+    ],
+    "classes": [
+      "Negative",
+      "Positive"
+    ],
+    "train_images": 1600,
+    "test_images": 400,
+    "seconds": 93.3,
+    "device": "cuda"
+  },
+  "resnet18_finetune": {
+    "image_size": 224,
+    "epochs": 3,
+    "lr": 0.001,
+    "trainable_params": 11177538,
+    "total_params": 11177538,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 0.34114290569908917,
+        "test_acc": 97.0
+      },
+      {
+        "epoch": 2,
+        "loss": 0.09850871162838302,
+        "test_acc": 99.0
+      },
+      {
+        "epoch": 3,
+        "loss": 0.059881444714264945,
+        "test_acc": 99.0
+      }
+    ],
+    "final_test_acc": 99.0,
+    "confusion": [
+      [
+        195,
+        0
+      ],
+      [
+        4,
+        201
+      ]
+    ],
+    "classes": [
+      "Negative",
+      "Positive"
+    ],
+    "train_images": 1600,
+    "test_images": 400,
+    "seconds": 278.0,
+    "device": "cuda"
+  },
+  "resnet18_finetune_lr1e-4": {
+    "image_size": 224,
+    "epochs": 3,
+    "lr": 0.0001,
+    "trainable_params": 11177538,
+    "total_params": 11177538,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 0.06626017400471028,
+        "test_acc": 98.75
+      },
+      {
+        "epoch": 2,
+        "loss": 0.02490660898043643,
+        "test_acc": 99.5
+      },
+      {
+        "epoch": 3,
+        "loss": 0.021749200140693575,
+        "test_acc": 99.75
+      }
+    ],
+    "final_test_acc": 99.75,
+    "confusion": [
+      [
+        195,
+        0
+      ],
+      [
+        1,
+        204
+      ]
+    ],
+    "classes": [
+      "Negative",
+      "Positive"
+    ],
+    "train_images": 1600,
+    "test_images": 400,
+    "seconds": 277.2,
+    "device": "cuda"
+  },
+  "vgg16_transfer": {
+    "image_size": 224,
+    "epochs": 3,
+    "lr": 0.001,
+    "trainable_params": 8194,
+    "total_params": 134268738,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 0.1790833491832018,
+        "test_acc": 99.25
+      },
+      {
+        "epoch": 2,
+        "loss": 0.0823359374795109,
+        "test_acc": 99.25
+      },
+      {
+        "epoch": 3,
+        "loss": 0.058425483356695625,
+        "test_acc": 99.5
+      }
+    ],
+    "final_test_acc": 99.5,
+    "confusion": [
+      [
+        194,
+        1
+      ],
+      [
+        1,
+        204
+      ]
+    ],
+    "classes": [
+      "Negative",
+      "Positive"
+    ],
+    "train_images": 1600,
+    "test_images": 400,
+    "seconds": 545.6,
+    "device": "cuda"
+  },
+  "vgg16_finetune": {
+    "image_size": 224,
+    "epochs": 3,
+    "lr": 0.001,
+    "trainable_params": 134268738,
+    "total_params": 134268738,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 1.771854572892189,
+        "test_acc": 50.5
+      },
+      {
+        "epoch": 2,
+        "loss": 0.7106198459863663,
+        "test_acc": 48.75
+      },
+      {
+        "epoch": 3,
+        "loss": 0.7114848226308823,
+        "test_acc": 51.25
+      }
+    ],
+    "final_test_acc": 51.25,
+    "confusion": [
+      [
+        0,
+        195
+      ],
+      [
+        0,
+        205
+      ]
+    ],
+    "classes": [
+      "Negative",
+      "Positive"
+    ],
+    "train_images": 1600,
+    "test_images": 400,
+    "seconds": 1821.0,
+    "device": "cuda"
+  },
+  "vgg16_finetune_lr1e-4": {
+    "image_size": 224,
+    "epochs": 3,
+    "lr": 0.0001,
+    "trainable_params": 134268738,
+    "total_params": 134268738,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 0.11649955399290433,
+        "test_acc": 98.75
+      },
+      {
+        "epoch": 2,
+        "loss": 0.08956652423269325,
+        "test_acc": 99.75
+      },
+      {
+        "epoch": 3,
+        "loss": 0.011537417595851468,
+        "test_acc": 99.5
+      }
+    ],
+    "final_test_acc": 99.5,
+    "confusion": [
+      [
+        194,
+        1
+      ],
+      [
+        1,
+        204
+      ]
+    ],
+    "classes": [
+      "Negative",
+      "Positive"
+    ],
+    "train_images": 1600,
+    "test_images": 400,
+    "seconds": 1821.9,
+    "device": "cuda"
+  }
+}
