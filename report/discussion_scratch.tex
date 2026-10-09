@@ -1,0 +1,7 @@
+\paragraph{Observation (task c).} After 1 epoch the scratch CNN already reaches 88.25\%, and after
+10 epochs it reaches 96.75\%. The training loss falls almost every epoch (0.479 $\to$ 0.109), but
+test accuracy zig-zags: it drops from 96.0\% at epoch 7 to 92.5\% at epoch 8 and recovers later.
+Two reasons: with only 400 test images one image is 0.25\%, and Adam with learning rate $10^{-3}$
+takes fairly large steps, so the decision boundary moves a little every epoch. More epochs help, with
+diminishing returns; training much longer would start to overfit (training loss keeps falling while
+test accuracy stops improving). The scratch model makes 13 mistakes: 8 false alarms and 5 missed cracks.

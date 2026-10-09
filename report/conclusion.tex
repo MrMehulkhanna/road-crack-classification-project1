@@ -1,0 +1,8 @@
+All five Lab~3 tasks were completed on a crack / no-crack dataset. A small CNN trained from scratch reached
+96.75\% after 10 epochs, and the epoch study showed steadily falling loss but noisy test accuracy.
+Transfer learning with frozen VGG16 and ResNet-18 reached 99.5\% and 98.5\% in 3 epochs by training only
+the last layer. Fine-tuning the whole network gave the best model, ResNet-18 at 99.75\%, but only with a
+small learning rate: at the lab's default of $10^{-3}$, VGG16 collapsed to 51\%. The main lessons are that
+pretrained features transfer well to cracks, and that the learning rate is the most important setting when
+fine-tuning. Next steps would be a road-only dataset, a separate validation set, data augmentation, and
+moving from classification to detection or segmentation to locate the crack.

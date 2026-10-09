@@ -1,0 +1,19 @@
+\paragraph{Transfer learning (task d).} Both pretrained networks beat the scratch CNN after only
+\emph{one} epoch, while training only a tiny last layer: VGG16 reaches 99.25\% after epoch 1 and
+99.5\% after epoch 3 (8{,}194 trainable weights); ResNet-18 reaches 98.5\% (1{,}026 trainable weights).
+ImageNet features (edges, textures) already describe cracks well, so a linear layer on top is enough.
+
+\paragraph{Fine-tuning (task e).} With the lab's settings (all layers unfrozen, Adam, learning rate
+$10^{-3}$) the two networks behaved very differently:
+\begin{itemize}[nosep]
+\item \textbf{ResNet-18} improved from 98.5\% to 99.0\%.
+\item \textbf{VGG16 collapsed to chance level} (50.5\%, 48.75\%, 51.25\%). Its confusion matrix shows it
+predicts \emph{crack} for every image, and its loss settles at about 0.71, close to
+$\ln 2 = 0.693$, the loss of a model that outputs 50/50 for everything. The first big Adam steps on
+134 million weights destroyed the pretrained features and the model never recovered.
+\end{itemize}
+The extra run with a ten times smaller learning rate ($10^{-4}$) fixed this: VGG16 reached 99.5\%
+(99.75\% at epoch 2) and ResNet-18 reached \textbf{99.75\%}, the best result of the project
+(1 error in 400). ResNet-18 survives the large learning rate better, most likely because its
+BatchNorm layers keep activations in a stable range and its skip connections keep gradients well
+behaved, while VGG16 has neither.

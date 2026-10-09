@@ -1,0 +1,516 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx,amsmath,amssymb,booktabs,float,xcolor,listings,hyperref,enumitem,array}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black,citecolor=blue!50!black}
+\definecolor{codebg}{gray}{0.96}
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},
+  numbers=left,numberstyle=\tiny\color{gray},frame=single,rulecolor=\color{gray!40},
+  keywordstyle=\color{blue!70!black}\bfseries,commentstyle=\color{green!45!black},
+  stringstyle=\color{red!60!black},breaklines=true,showstringspaces=false,columns=fullflexible}
+\setlength{\parskip}{4pt}
+\newcommand{\code}[1]{\texttt{#1}}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
+
+\begin{document}
+
+% ---------------------------------------------------------------- COVER
+\begin{titlepage}
+\centering
+\includegraphics[width=0.42\textwidth]{thapar_logo.png}\\[1.2cm]
+{\Large \textbf{UCS668: Edge AI and Robotics: Data Centre Vision}}\\[0.3cm]
+{\large Project 1 \textbullet{} Module 2, Lab 3: Training Vision Models}\\[1.6cm]
+{\rule{\linewidth}{0.6pt}}\\[0.4cm]
+{\huge \textbf{Road Crack Classification}}\\[0.3cm]
+{\Large using a CNN from Scratch, Transfer Learning and Fine-Tuning}\\[0.2cm]
+{\rule{\linewidth}{0.6pt}}\\[2.2cm]
+\begin{minipage}[t]{0.46\textwidth}
+\textbf{Submitted by:}\\[0.15cm]
+Mehul Khanna\\
+Roll No. 102323034
+\end{minipage}\hfill
+\begin{minipage}[t]{0.46\textwidth}\raggedleft
+\textbf{Submitted to:}\\[0.15cm]
+Dr. Shikha\\
+Department of Computer Science \& Engg.\\ (CSED)
+\end{minipage}\\[3cm]
+{\large Thapar Institute of Engineering and Technology, Patiala}\\[0.2cm]
+{\large Session 2026--27 (Odd Semester) \textbullet{} December 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------- 1
+\section{Introduction}
+
+Cracks are usually the first visible sign that a road or concrete surface is failing.
+Finding them early by hand is slow, so a camera plus a neural network that looks at a
+picture and says \emph{crack} or \emph{no crack} is a cheap first filter for road inspection.
+
+This project is Lab~3 of Module~2 of UCS668. Module~2 is about training a first computer
+vision model: loading and splitting a dataset, building a model, training it with epochs,
+a loss function, an optimiser and a training loop, and then reusing a pretrained network
+with transfer learning. The lab asks for five things, which this report follows exactly:
+
+\begin{enumerate}[label=(\alph*)]
+  \item Load a road crack dataset. If it has no train/test folders, split it in code.
+  \item Train a network from scratch, changing the last layer to the right number of classes.
+  \item Change the number of epochs and observe the result.
+  \item Use transfer learning with (i) VGG and (ii) ResNet-18 and record the results.
+  \item Fine-tune the entire network for 2--3 epochs and record the results.
+\end{enumerate}
+
+\paragraph{Why classification?} Module~1 taught us to first ask which vision task a problem
+needs. Detection gives a box around each crack and segmentation marks every crack pixel.
+Here we only need to know whether a patch of road has a crack, so it is a
+\textbf{binary image classification} problem: input an image, output one of two labels.
+This is the simplest task, and the right one for a patch-level road survey.
+
+\paragraph{What was built.} One Python file, \code{crack\_lab.py} (about 200 lines), does all
+five tasks. A second file, \code{predict.py}, labels a single image, and
+\code{make\_figures.py} turns the saved results into every figure and table in this report,
+so no number here is typed by hand. A Streamlit app (\code{app\_project1.py}) presents the project with a ``Beat the AI'' game.
+
+% ---------------------------------------------------------------- 2
+\section{Where the Course Syllabus Appears in This Project}
+
+The UCS668 syllabus (B.E.\ CSE scheme, Thapar) lists the topics below. The table shows
+where each one is used in the project.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{>{\raggedright}p{6.2cm}>{\raggedright\arraybackslash}p{8.6cm}}
+\toprule
+\textbf{Syllabus topic} & \textbf{Where it appears here}\\
+\midrule
+Formulating computer vision problem statements & Section~1: road damage framed as binary classification\\
+Image classification with CNNs (VGG, ResNet-18) & \code{SimpleCNN}, \code{vgg16\_transfer}, \code{resnet18\_transfer}\\
+Activation functions & ReLU in every hidden layer (Section~4.3)\\
+Batch normalization & Inside ResNet-18; why \code{model.eval()} matters (Section~4.9)\\
+Optimisation & Adam optimiser and the learning rate (Section~4.6, task e)\\
+Regularisation & Dropout inside VGG16; freezing layers as a guard against overfitting\\
+Hyperparameter tuning & Epochs (task c) and learning rate (task e)\\
+Metrics & Accuracy, confusion matrix, precision, recall, F1 (Section~4.10)\\
+Transfer learning, re-training on a custom dataset & Tasks (d) and (e)\\
+Lab: DL frameworks (PyTorch) & Whole project uses PyTorch and torchvision\\
+Lab: training classification models on custom data, on a GPU & All runs on an NVIDIA RTX~4050 GPU (CUDA)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------- 3
+\section{Dataset}
+
+\subsection{Choice of dataset}
+In Lab~2 we surveyed road damage datasets. Most of the big ones (RDD2020/2022, CRACK500)
+are made for detection or segmentation, so they come with boxes or pixel masks, not a
+simple label per image. For classification we need images sorted into a ``crack'' and a
+``no crack'' class. The \textbf{Concrete \& Pavement Crack Dataset} (Mendeley Data, CC~BY~4.0)
+\cite{dataset} is exactly that: 30{,}000 RGB images, 15{,}000 \code{Positive} (crack) and
+15{,}000 \code{Negative} (no crack), photographed with a drone and a phone, resized to
+about $227\times227$. SDNET2018 \cite{sdnet} was also considered, but its official download
+was not reachable from our machine.
+
+\textbf{Honest note:} the images show both pavement and concrete walls, so this is a
+general surface-crack dataset, not a road-only one. The visual task (find a thin dark
+line on a rough grey surface) is the same.
+
+\subsection{Subset and split (task a)}
+To keep training to a few minutes on a laptop GPU, we use a random subset of
+\textbf{1{,}000 images per class} (2{,}000 total), picked once with a fixed seed.
+The dataset has no train/test folders, so following the lab sheet we split it in code:
+\textbf{80\% training (1{,}600 images) and 20\% test (400 images)}.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{figures/samples.png}
+\caption{Random training images. Top row: crack. Bottom row: no crack.}
+\end{figure}
+
+\subsection{Preprocessing}
+Each image is
+(1) resized to $32\times32$ for the scratch CNN or $224\times224$ for VGG16/ResNet-18
+(the size they were trained on in ImageNet),
+(2) turned into a tensor with values in $[0,1]$, and
+(3) normalised channel by channel with the ImageNet mean and standard deviation:
+\[
+x' = \frac{x-\mu_c}{\sigma_c},\qquad
+\mu = (0.485,\,0.456,\,0.406),\quad \sigma=(0.229,\,0.224,\,0.225).
+\]
+The pretrained networks expect inputs on this scale, because that is what they saw during
+their own training.
+
+One detail matters for a fair comparison: the 32-pixel and 224-pixel loaders are built
+separately, but both shuffle the image list with the \emph{same seed}, so every model is
+tested on the \emph{same 400 images}.
+
+% ---------------------------------------------------------------- 4
+\section{Theory and Mathematics}
+
+\subsection{An image is a tensor}
+A colour image of height $H$ and width $W$ is a tensor of shape $3\times H\times W$
+(red, green, blue). A batch of $B$ images is $B\times3\times H\times W$. With batch size 16
+and $32\times32$ images the scratch model receives a tensor of shape $16\times3\times32\times32$.
+
+\subsection{Convolution}
+A convolution layer slides a small learnable filter (kernel) $K$ of size $k\times k$
+over the image and computes a weighted sum at every position:
+\[
+Y(i,j) = b + \sum_{c}\sum_{u=0}^{k-1}\sum_{v=0}^{k-1} K_c(u,v)\,X_c(i+u,\,j+v).
+\]
+Each filter learns to respond to one pattern, for example an edge or a thin dark line,
+which is exactly what a crack looks like. The output size is
+\[
+\boxed{\;O = \frac{N - k + 2p}{s} + 1\;}
+\]
+for input size $N$, kernel $k$, padding $p$ and stride $s$.
+
+\paragraph{Worked example: where 10{,}816 comes from.} Our scratch CNN uses $k=3$, $p=0$, $s=1$:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Layer & Calculation & Output shape\\
+\midrule
+Input & & $3\times32\times32$\\
+Conv2d(3, 32, 3) & $(32-3)/1+1=30$ & $32\times30\times30$\\
+MaxPool2d(2) & $30/2=15$ & $32\times15\times15$\\
+Conv2d(32, 64, 3) & $(15-3)/1+1=13$ & $64\times13\times13$\\
+Flatten & $64\times13\times13$ & $10{,}816$\\
+\bottomrule
+\end{tabular}
+\end{center}
+That is why the first fully connected layer is \code{nn.Linear(10816, 1024)}.
+
+\subsection{ReLU and max pooling}
+\textbf{ReLU} is $\text{ReLU}(z)=\max(0,z)$. Without a non-linear function between layers,
+a stack of linear layers would collapse into one linear layer and could only draw straight
+decision boundaries. ReLU is cheap and its gradient is 1 for positive inputs, so it does
+not shrink gradients the way sigmoid does.
+
+\textbf{Max pooling} with a $2\times2$ window keeps the largest value in each window.
+It halves the height and width, cuts computation, and makes the network tolerant to
+small shifts of the crack in the picture.
+
+\subsection{Fully connected layers and parameter count}
+A fully connected (linear) layer computes $\mathbf{y}=W\mathbf{x}+\mathbf{b}$.
+A layer with $n_{in}$ inputs and $n_{out}$ outputs has $n_{in}n_{out}+n_{out}$ parameters.
+A conv layer has $C_{in}\,k^2\,C_{out}+C_{out}$ parameters. For the scratch CNN:
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Layer & Parameters\\
+\midrule
+Conv2d(3,32,3) & $3\cdot9\cdot32+32=896$\\
+Conv2d(32,64,3) & $32\cdot9\cdot64+64=18{,}496$\\
+Linear(10816,1024) & $10816\cdot1024+1024=11{,}076{,}608$\\
+Linear(1024,128) & $1024\cdot128+128=131{,}200$\\
+Linear(128,2) & $128\cdot2+2=258$\\
+\midrule
+\textbf{Total} & $\mathbf{11{,}227{,}458}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+This matches the number the program prints. Note that 98.7\% of the weights sit in the first
+linear layer, not in the convolutions.
+
+\subsection{Softmax and cross-entropy loss}
+The last layer outputs two raw scores (logits) $z_0, z_1$. Softmax turns them into
+probabilities:
+\[
+p_i = \frac{e^{z_i}}{\sum_j e^{z_j}}.
+\]
+Cross-entropy loss for the true class $y$ is
+\[
+\boxed{\;L = -\log p_y\;}
+\]
+It is near 0 when the model is confident and right, and large when it is confident and wrong.
+PyTorch's \code{nn.CrossEntropyLoss} does softmax and the log in one step, which is why the
+model outputs raw logits and has no softmax layer.
+
+\paragraph{Numeric example.} Suppose the true label is \emph{crack} ($y=1$) and the logits are
+$z=(0.5,\;2.0)$. Then $e^{0.5}=1.649$, $e^{2.0}=7.389$, so
+$p_1 = 7.389/9.038 = 0.818$ and $L=-\ln 0.818 = 0.201$.
+If instead $z=(2.0,\;0.5)$ (confident and wrong), $p_1=0.182$ and $L=1.704$, which is
+eight times larger. The gradient of $L$ with respect to the logits is simply
+$\partial L/\partial z_i = p_i - [i=y]$, i.e.\ ``predicted probability minus truth''.
+
+\subsection{Backpropagation, gradient descent and Adam}
+Training means finding weights $\theta$ that make the average loss small.
+\textbf{Backpropagation} uses the chain rule to get $\partial L/\partial\theta$ for every
+weight, layer by layer from the output back to the input:
+\[
+\frac{\partial L}{\partial \theta_1}=\frac{\partial L}{\partial y}\cdot
+\frac{\partial y}{\partial h}\cdot\frac{\partial h}{\partial \theta_1}.
+\]
+\textbf{Gradient descent} then moves every weight a small step downhill:
+$\theta \leftarrow \theta - \eta\,\nabla_\theta L$, where $\eta$ is the learning rate.
+
+We use \textbf{Adam} \cite{adam}, which keeps a running mean $m$ and running mean of squares $v$
+of each gradient $g$ and gives every weight its own step size:
+\[
+m_t=\beta_1 m_{t-1}+(1-\beta_1)g_t,\quad
+v_t=\beta_2 v_{t-1}+(1-\beta_2)g_t^2,\quad
+\theta_t=\theta_{t-1}-\eta\,\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon},
+\]
+with $\hat m_t=m_t/(1-\beta_1^t)$, $\hat v_t=v_t/(1-\beta_2^t)$, $\beta_1=0.9$, $\beta_2=0.999$
+and $\eta=10^{-3}$, the same as the course code.
+
+\subsection{Epoch, batch and iteration}
+A \textbf{batch} is a group of images processed together (16 here). One \textbf{iteration} is
+one forward pass, backward pass and weight update on one batch. One \textbf{epoch} is one full
+pass over the training set: $1600/16 = 100$ iterations. Ten epochs therefore means
+1{,}000 weight updates.
+
+The five lines in the loop, which the lab says must stay unchanged, are:
+\begin{enumerate}[nosep]
+\item \code{optimizer.zero\_grad()}: clear gradients left from the previous batch (PyTorch adds them up otherwise);
+\item \code{outputs = model(images)}: forward pass, giving logits;
+\item \code{loss = criterion(outputs, labels)}: cross-entropy;
+\item \code{loss.backward()}: backpropagation fills \code{.grad} of every trainable weight;
+\item \code{optimizer.step()}: Adam updates the weights.
+\end{enumerate}
+
+\subsection{Transfer learning and fine-tuning}
+VGG16 \cite{vgg} and ResNet-18 \cite{resnet} were trained on ImageNet (1.28 million images,
+1{,}000 classes). Their early layers learned general features such as edges, corners and
+textures, which are also what a crack is made of.
+
+\textbf{Transfer learning} keeps those features and only learns a new last layer:
+\begin{enumerate}[nosep]
+\item load the pretrained weights;
+\item freeze them: \code{p.requires\_grad = False}, so no gradients are computed and Adam
+never changes them;
+\item replace the last layer (1{,}000 ImageNet classes) with a new trainable
+\code{nn.Linear(in\_features, 2)}.
+\end{enumerate}
+The only trainable weights are then the new layer:
+VGG16: $4096\cdot2+2 = 8{,}194$ of 134.3 million (138M with the original 1{,}000-class head);
+ResNet-18: $512\cdot2+2 = 1{,}026$ of 11.2 million.
+Mathematically, the frozen network is a fixed feature extractor $\phi(x)$, and we train a
+logistic-regression-like classifier $W\phi(x)+b$ on top of it.
+
+\textbf{Fine-tuning} sets \code{requires\_grad = True} on every layer again and keeps training,
+so the features themselves adapt to cracks. It needs more compute and a careful (usually
+smaller) learning rate, because large steps can destroy the useful pretrained weights.
+
+\paragraph{VGG16 vs ResNet-18.} VGG16 stacks thirteen $3\times3$ conv layers and three large
+fully connected layers (most of its 138M ImageNet parameters are in those FC layers). ResNet-18
+adds \textbf{skip (residual) connections}:
+\[
+\mathbf{y} = F(\mathbf{x}) + \mathbf{x}
+\quad\Rightarrow\quad
+\frac{\partial \mathbf{y}}{\partial \mathbf{x}} = \frac{\partial F}{\partial \mathbf{x}} + I .
+\]
+The ``$+I$'' gives the gradient a direct path backwards, so deep networks do not suffer from
+vanishing gradients, and the block only has to learn the \emph{change} $F(\mathbf{x})$.
+ResNet-18 also replaces the big FC layers with global average pooling, so it is about 12 times smaller (11.2M vs 134.3M parameters with a 2-class head).
+
+\subsection{Normalisation layers, dropout and \texttt{model.eval()}}
+\textbf{Batch normalisation} (in ResNet-18) standardises each channel using the batch mean and
+variance during training, and saved running averages at test time.
+\textbf{Dropout} (in VGG16's classifier) randomly zeroes 50\% of activations during training to
+reduce overfitting, and is switched off at test time. Calling \code{model.eval()} before testing
+switches both to test behaviour; \code{model.train()} switches them back. A subtle point:
+even when weights are frozen, BatchNorm's running averages still update in \code{train()} mode.
+
+\subsection{Evaluation metrics}
+With crack as the positive class, the confusion matrix counts true/false positives and
+negatives (TP, FP, TN, FN). Then
+\[
+\text{Accuracy}=\frac{TP+TN}{\text{all}},\quad
+\text{Precision}=\frac{TP}{TP+FP},\quad
+\text{Recall}=\frac{TP}{TP+FN},\quad
+F_1=\frac{2PR}{P+R}.
+\]
+For road inspection, \textbf{recall} matters most: a missed crack (FN) is worse than a
+false alarm (FP) that a human can dismiss.
+
+% ---------------------------------------------------------------- 5
+\section{Implementation}
+
+\subsection{Tools}
+Python, PyTorch and torchvision, running on an NVIDIA GeForce RTX~4050 Laptop GPU (6~GB) with
+CUDA. Batch size 16, Adam, learning rate $10^{-3}$, seed 0.
+
+\subsection{Code walkthrough}
+The full listing of \code{crack\_lab.py} is in Appendix~\ref{app:code}. It has four parts.
+
+\begin{description}[style=nextline,leftmargin=0.5cm]
+\item[1. Data: \code{get\_loaders(image\_size)}]
+Builds the transform (resize, to tensor, normalise), reads the folders with
+\code{ImageFolder} (the folder name becomes the label: \code{Negative}=0,
+\code{Positive}=1, alphabetical), shuffles indices with a fixed-seed
+\code{torch.randperm}, takes the first 20\% as the test set and the rest as training, and
+wraps them in \code{DataLoader}s (shuffled for training, not for testing).
+
+\item[2. Models]
+\code{SimpleCNN} is the course's \code{TinyClassifier} with three changes: the last layer outputs
+2 classes instead of 10, ReLU is added after each conv layer, and a ReLU is added between the last
+two linear layers (the original had two ReLUs back to back and none there).
+\code{vgg16\_transfer()} and \code{resnet18\_transfer()} load ImageNet weights, freeze them and replace
+\code{classifier[6]} or \code{fc}. \code{unfreeze()} switches every weight back on for fine-tuning.
+\code{count\_params()} reports trainable vs total weights.
+
+\item[3. Training and testing]
+\code{train\_and\_test()} is the standard five-step loop from the course code, run for a chosen
+number of epochs. After each epoch it calls \code{evaluate()}, which switches to \code{eval()} mode,
+turns off gradients with \code{torch.no\_grad()}, takes the \code{argmax} of the logits as the
+prediction, and fills the confusion matrix.
+
+\item[4. Experiments: \code{run()} and \code{main()}]
+\code{run()} times one experiment and returns everything (per-epoch loss and accuracy, confusion matrix,
+parameter counts) as a dictionary. \code{main()} runs the scratch model for 10 epochs, then for each
+of VGG16 and ResNet-18: transfer learning for 3 epochs, fine-tuning the same model for 3 more epochs
+at the lab's learning rate, and one extra fine-tuning run at a smaller learning rate starting from the
+same transfer-learned weights. Every result is saved to \code{results/results.json}.
+\end{description}
+
+The heart of the project, the training loop:
+\begin{lstlisting}[firstnumber=1]
+for epoch in range(epochs):
+    model.train()
+    for images, labels in train_loader:
+        images, labels = images.to(DEVICE), labels.to(DEVICE)
+        optimizer.zero_grad()                 # 1. clear old gradients
+        outputs = model(images)               # 2. forward pass (logits)
+        loss = criterion(outputs, labels)     # 3. how wrong are we?
+        loss.backward()                       # 4. gradients by backprop
+        optimizer.step()                      # 5. update the weights
+\end{lstlisting}
+
+And the two lines that turn ImageNet ResNet-18 into a crack classifier:
+\begin{lstlisting}[firstnumber=1]
+for p in model.parameters(): p.requires_grad = False   # freeze everything
+model.fc = nn.Linear(512, 2)                           # new, trainable last layer
+\end{lstlisting}
+
+% ---------------------------------------------------------------- 6
+\section{Experiments and Results}
+
+All models were tested on the same 400 held-out images (200 crack, 200 no crack in expectation;
+the exact counts are in the confusion matrices).
+
+\subsection{Overall comparison}
+\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Model & Input & Epochs & Trainable & Total & Acc.\,(\%) & Precision & Recall & F1 & Time (s)\\
+\midrule
+\tabinput{results_table.tex}
+\bottomrule
+\end{tabular}
+\caption{Final test results. $^*$Extra run not asked for in the lab sheet (learning rate $10^{-4}$
+instead of $10^{-3}$). Fine-tuning rows start from the transfer-learned model.
+Precision/recall treat ``crack'' as positive.}
+\label{tab:results}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\textwidth]{figures/comparison.png}
+\caption{Test accuracy of every run (x-axis does not start at 0).}
+\end{figure}
+
+\subsection{Task (b) and (c): training from scratch, effect of epochs}
+The scratch CNN was trained for 10 epochs and tested after every epoch. This gives the result of
+training for 1, 2, \dots, 10 epochs in one run (training for $n$ epochs is identical to stopping
+the 10-epoch run after epoch $n$, since the seed and data order are the same).
+
+\begin{table}[H]\centering\small
+\begin{tabular}{rrr}
+\toprule
+Epoch & Training loss & Test accuracy (\%)\\
+\midrule
+\tabinput{scratch_table.tex}
+\bottomrule
+\end{tabular}
+\caption{Scratch CNN ($32\times32$ input) after each epoch.}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.75\textwidth]{figures/scratch_epochs.png}
+\caption{Training loss falls steadily; test accuracy rises but zig-zags.}
+\end{figure}
+
+\input{discussion_scratch.tex}
+
+\subsection{Tasks (d) and (e): transfer learning, then fine-tuning the entire network}
+Each pretrained model was first trained for 3 epochs with its backbone frozen (task d). The same
+model was then unfrozen and trained for 3 more epochs (task e) with the unchanged loop and learning
+rate $10^{-3}$. Because a smaller learning rate is the usual practice for fine-tuning, one extra run
+restarted from the same transfer-learned weights with learning rate $10^{-4}$.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Run & Epoch 1 & Epoch 2 & Epoch 3\\
+\midrule
+\tabinput{pretrained_table.tex}
+\bottomrule
+\end{tabular}
+\caption{Pretrained models: training loss / test accuracy (\%) after each epoch.}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.75\textwidth]{figures/pretrained_loss.png}
+\caption{Training loss of the pretrained runs.}
+\end{figure}
+
+\input{discussion_pretrained.tex}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{figures/confusion.png}
+\caption{Confusion matrices on the 400 test images: scratch CNN (left) and the best run (right).}
+\end{figure}
+
+% ---------------------------------------------------------------- 7
+\section{Discussion}
+\input{discussion_general.tex}
+
+\subsection{Limitations}
+\begin{itemize}[nosep]
+\item Only 2{,}000 of the 30{,}000 images were used, and each experiment was run once with one seed,
+so differences below about 1\% (4 test images) are within noise.
+\item There is no separate validation set: test accuracy is printed after every epoch so the effect of
+epochs can be seen, as the lab asks. For model selection in a real project one should add a validation split.
+\item The dataset mixes walls and pavement; a road-only dataset with lane markings, oil stains and
+shadows would be harder.
+\item Classification says \emph{whether} a crack is present, not \emph{where}. Locating it needs detection
+or segmentation, which later modules of UCS668 cover.
+\end{itemize}
+
+% ---------------------------------------------------------------- 8
+\section{Conclusion}
+\input{conclusion.tex}
+
+
+% ---------------------------------------------------------------- REFS
+\begin{thebibliography}{9}
+\bibitem{course} J.~Bhattacharya, \emph{UCS668 Edge AI and Robotics: Data Centre Vision}, course
+pages (Module 1 and Module 2), \url{https://sites.google.com/thapar.edu/jhilikbhattacharya/},
+and course code \url{https://github.com/jhilikb/UCS668} (\code{Train\_Models/mymodels.py}).
+\bibitem{syllabus} Thapar Institute of Engineering and Technology, \emph{Course Scheme and Syllabus for
+B.E.\ (CSE) 2024}, UCS668.
+\bibitem{dataset} O.~Omoebamije et al., \emph{Concrete \& Pavement Crack Dataset}, Mendeley Data, V1,
+\url{https://data.mendeley.com/datasets/429vzbgmbx/1}, CC~BY~4.0.
+\bibitem{sdnet} S.~Dorafshan, R.~J.~Thomas, M.~Maguire, ``SDNET2018: An annotated image dataset for
+non-contact concrete crack detection using deep convolutional neural networks,'' \emph{Data in Brief}, 21, 2018.
+\bibitem{vgg} K.~Simonyan, A.~Zisserman, ``Very Deep Convolutional Networks for Large-Scale Image
+Recognition,'' ICLR, 2015.
+\bibitem{resnet} K.~He, X.~Zhang, S.~Ren, J.~Sun, ``Deep Residual Learning for Image Recognition,''
+CVPR, 2016.
+\bibitem{adam} D.~P.~Kingma, J.~Ba, ``Adam: A Method for Stochastic Optimization,'' ICLR, 2015.
+\bibitem{crack500} F.~Yang et al., ``Feature Pyramid and Hierarchical Boosting Network for Pavement Crack Detection'' (CRACK500), IEEE T-ITS, 2019; Y.~Liu et al., ``DeepCrack,'' Neurocomputing, 2019.
+\bibitem{unet} O.~Ronneberger, P.~Fischer, T.~Brox, ``U-Net: Convolutional Networks for Biomedical Image Segmentation,'' MICCAI, 2015.
+\bibitem{pytorch} A.~Paszke et al., ``PyTorch: An Imperative Style, High-Performance Deep Learning
+Library,'' NeurIPS, 2019.
+\end{thebibliography}
+
+% ---------------------------------------------------------------- APPENDIX
+\appendix
+\section{Full Source Code: \texttt{crack\_lab.py}}\label{app:code}
+\lstinputlisting{../crack_lab.py}
+
+\section{Source Code: \texttt{predict.py}}
+\lstinputlisting{../predict.py}
+
+\end{document}

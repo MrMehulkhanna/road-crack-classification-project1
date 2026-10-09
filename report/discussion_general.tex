@@ -1,0 +1,11 @@
+\begin{enumerate}[nosep]
+\item \textbf{Pretrained beats scratch.} The scratch CNN learns from 1{,}600 tiny $32\times32$ images;
+VGG16 and ResNet-18 start from features learned on 1.28 million ImageNet images. Even frozen, they
+were 2--3 points better after one epoch.
+\item \textbf{Transfer learning is cheap.} Training one layer (about 1{,}000--8{,}000 weights) was enough
+for 98.5--99.5\%. On a small dataset this is the first thing to try.
+\item \textbf{Fine-tuning needs a small learning rate.} Unfreezing everything gives the best accuracy only
+when the steps are small ($10^{-4}$). The same loop with $10^{-3}$ broke VGG16 completely.
+\item \textbf{ResNet-18 is the better choice here.} It matched or beat VGG16 while being 12 times smaller
+(45\,MB file vs 528\,MB) and faster, which matters for the ``Edge AI'' goal of running on small devices.
+\end{enumerate}
