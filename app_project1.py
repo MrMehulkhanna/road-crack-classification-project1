@@ -71,7 +71,7 @@ st.markdown("""
 /* hero */
 .hero1 {text-align:center; padding:60px 0 40px 0; animation:rise 1.2s ease-out both;}
 .hero1 .tag {font-size:12px; color:#8a8a8a; letter-spacing:3px;}
-.hero1 h1 {font-size:4.6rem; line-height:1; margin:14px 0; color:#f2f2f2;}
+.hero1 h1 {font-size:clamp(2rem, 8vw, 4.6rem); line-height:1; margin:14px 0; color:#f2f2f2;}
 .hero1 p {color:#9a9a9a; font-size:13px;}
 @keyframes rise {from {opacity:0; transform:translateY(40px); filter:blur(6px);} to {opacity:1; transform:none; filter:none;}}
 /* every block fades and slides in while scrolling */
