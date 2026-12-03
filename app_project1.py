@@ -103,29 +103,47 @@ tabs = st.tabs(["1 · Summary", "2 · Data", "3 · CNN", "4 · Training math", "
 with tabs[0]:
     st.header("Project summary")
     st.markdown("""
-**Project name:** Road Crack Classification  
-**Course:** UCS668 Edge AI and Robotics: Data Centre Vision  
-**By:** Mehul Khanna (102323034)
+**Road Crack Classification** · UCS668 Edge AI and Robotics: Data Centre Vision · Module 2, Lab 3 · Mehul Khanna (102323034)
 
-**What it does:** My project looks at a photo of a road and tells whether there is a **crack** or **no crack**.
+#### The problem
+Cracks are the **first sign** a road is getting damaged. Found early, repair is cheap; otherwise they become potholes.
+Roads are checked **by eye, which is slow**. I trained a model that looks at a road photo and answers one question:
+**is there a crack, yes or no?** One answer for the whole photo is called **classification**.
 
-**Why:** Cracks are the first sign a road is getting damaged. Checking roads by eye is slow,
-so a camera with an AI model can check them automatically.
+#### The data
+I used the **Concrete & Pavement Crack Dataset**: **2000 photos**, 1000 with cracks and 1000 without, in two folders.
+**ImageFolder** turns the folder names into labels. The dataset had no train/test folders, so I **split it in code**:
+**1600 for training** and **400 hidden for testing**, with a fixed seed so every model is tested on the same photos.
+Each photo is **resized**, turned into numbers between 0 and 1, and **normalised**.
 
-**How I made it:**
-1. **Data:** 2000 photos, 1000 with cracks and 1000 without. 1600 for training, 400 kept hidden for testing.
-2. **Model from scratch:** a small CNN that finds lines and edges in the photo. Result: **96.75%**.
-3. **More epochs:** 1 epoch gave 88%, 10 epochs gave 96.75%.
-4. **Transfer learning:** I reused VGG16 and ResNet-18, already trained on millions of photos,
-   and retrained only the last layer. Result: up to **99.5%**.
-5. **Fine-tuning:** let the whole model learn a little more. Best: **ResNet-18, 99.75%** (1 mistake in 400).
+#### Approach 1: CNN from scratch
+A **CNN** slides small **3×3 filters** over the image to find patterns like **edges and thin dark lines**, which is what a crack is.
+My network has two convolution layers with **ReLU** and **max-pooling**, then fully connected layers
+(32 → 30 → 15 → 13, so **64 × 13 × 13 = 10,816** numbers). The course example had 10 outputs; I **changed the last layer to 2**.
+Training: guess → **cross-entropy loss** → **backpropagation** → **Adam** updates the weights.
 
-**Interesting finding:** with a big learning rate VGG16 broke and called every photo a crack (51%).
-A smaller learning rate fixed it.
+#### Effect of epochs
+One epoch = all 1600 training photos once. Accuracy went from **88% after 1 epoch to 96.75% after 10**.
+The loss fell steadily; accuracy zig-zagged a little because the test set is small (1 photo = 0.25%).
 
-**Conclusion:** pretrained models work much better than starting from zero, and fine-tuning must be done gently.
+#### Approach 2: Transfer learning
+**VGG16** and **ResNet-18** are already trained on **over a million ImageNet photos**. I **froze** them, **replaced the last layer**
+(1000 classes → 2) and trained **only that layer**: about 1,000 weights for ResNet-18.
+In 3 epochs **VGG16 reached 99.5%** and **ResNet-18 98.5%**, beating my scratch CNN after one epoch.
 
-**Demo:** the 🎮 *Beat the AI* tab: I guess crack or no crack and compete with my model.
+#### Approach 3: Fine-tuning, and my finding
+I then **unfroze the whole network**. At the lab's learning rate (0.001), ResNet-18 rose to 99%, but **VGG16 broke**:
+it called every photo a crack and fell to **51%**. The big steps **destroyed what it had learned**.
+With a **10× smaller learning rate (0.0001)**, VGG16 recovered to 99.5% and **ResNet-18 reached 99.75%**, the best result
+(1 mistake in 400). ResNet survives better thanks to **BatchNorm** and **skip connections**. Lesson: **fine-tune gently**.
+
+#### Demo
+In **🎮 Beat the AI** a test photo appears, I guess crack or no crack, the model guesses too, and the app keeps score.
+
+#### Conclusion
+Pretrained models work **much better than starting from zero**, transfer learning needs very little training, and
+fine-tuning needs a **small learning rate**. ResNet-18 is the best choice: most accurate and **12× smaller** than VGG16.
+Limitation: classification says **if** there is a crack, not **where**. That is what my Project 2 does.
 """)
     c1, c2, c3 = st.columns(3)
     c1.metric("Scratch CNN", f"{R1['scratch']['final_test_acc']:.2f}%")
